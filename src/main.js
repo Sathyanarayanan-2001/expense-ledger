@@ -103,6 +103,9 @@ async function boot() {
   Sync.onChange = () => { renderChrome(); if (ui.page === 'setup') schedule(); };
   render();
   await Store.init();
+  window.Suite?.installPalette();
+  window.Suite?.takeLaunch('expense-ledger', expenseLaunch);
+  suiteStatus(); Store.subscribe(suiteStatus);
   await Sync.start().catch((e) => Sync.fail(e));
   registerWorker();
 }

@@ -483,6 +483,55 @@ section('online wallets and savings accounts');
   await W.context.close();
 }
 
+section('Hub: one-line entries, ?add= launches and the status line');
+{
+  const H = await device({ tag: 'hub' });
+  const p = H.page;
+  const teas = () => p.evaluate(() => Store.derive().txns.filter((t) => t.desc === 'Tea').map((t) => [t.amt, t.cat, t.acct, t.mode]).sort());
+  await ready(p, '?add=' + encodeURIComponent('Tea 20+15 cash') + '#entry');
+  await p.waitForTimeout(400);
+  const draft = await p.evaluate(() => ui.entry.rows.map((r) => [r.desc, r.amt, r.acct, r.mode]));
+  check('a link without the Hub token only fills a draft row', JSON.stringify(draft) === JSON.stringify([['Tea', '20+15', 'a_cash', 'Cash']]), JSON.stringify(draft));
+  check('...saves nothing, and drops ?add= from the address', (await p.evaluate(() => Store.derive().txns.length + location.search)) === '0');
+  check('...and puts the cursor on the missing category', /-cat$/.test(await p.evaluate(() => document.activeElement.id)));
+  await p.evaluate(async () => { ui.entry.rows[0].cat = 'c_dine'; await saveDrafts(); });
+  check('the draft saves as ₹35 (20 + 15)', JSON.stringify(await teas()) === JSON.stringify([[35, 'c_dine', 'a_cash', 'Cash']]), JSON.stringify(await teas()));
+
+  const n = await p.evaluate(() => Suite.issueNonce());
+  await ready(p, '?add=' + encodeURIComponent('Tea 15 cash') + '&n=' + n + '#entry');
+  await p.waitForTimeout(500);
+  check('the Hub token saves a repeat item at once, category from the last "Tea"', JSON.stringify(await teas()) === JSON.stringify([[15, 'c_dine', 'a_cash', 'Cash'], [35, 'c_dine', 'a_cash', 'Cash']]), JSON.stringify(await teas()));
+  check('...and says so with Undo', /^Saved ₹15 · Tea/.test(await toast(p)), await toast(p));
+  await p.click('.toast-act');
+  await p.waitForTimeout(300);
+  check('Undo removes it again', (await teas()).length === 1);
+
+  await p.fill('#e-quick', 'Tea 10 cash');
+  await p.press('#e-quick', 'Enter');
+  await p.waitForTimeout(400);
+  check('the quick box saves a repeat item at once', (await teas()).length === 2);
+  await p.fill('#e-quick', 'Parking 30 hdfc');
+  await p.press('#e-quick', 'Enter');
+  await p.waitForTimeout(400);
+  const park = await p.evaluate(() => ui.entry.rows.filter((r) => r.desc === 'Parking').map((r) => [r.amt, r.acct, r.mode]));
+  check('a new item waits as a draft for its category', JSON.stringify(park) === JSON.stringify([['30', 'a_hdfc', 'UPI']]), JSON.stringify(park));
+
+  await p.keyboard.press('Escape');
+  await p.locator('h1').first().click();
+  await p.keyboard.press('Control+K');
+  await p.waitForSelector('#suite-palette-list li');
+  await p.keyboard.type('Tea 5 cash');
+  const first = await p.locator('#suite-palette-list li span').first().innerText();
+  await p.keyboard.press('Enter');
+  await p.waitForTimeout(500);
+  check('Ctrl+K routes "Tea 5 cash" here and saves it', first === 'Add to Expense ledger' && (await teas()).length === 3, first);
+  const st = await p.evaluate(() => JSON.parse(localStorage.getItem('suite:v1:status:expense-ledger')));
+  check('the Hub status line counts today\'s entries', /^3 entries today/.test(st.line) && st.href === '#entry', JSON.stringify(st));
+  const keys = await p.evaluate(() => Object.keys(localStorage).filter((k) => k.startsWith('suite:') && !/^suite:v1:(status:expense-ledger|frecency)$/.test(k)));
+  check('the suite wrote no other keys', keys.length === 0, JSON.stringify(keys));
+  await H.context.close();
+}
+
 section('desktop screenshots with sample data');
 {
   const S = await device({ tag: 'screenshots' });

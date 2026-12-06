@@ -124,6 +124,34 @@ const Core = (function () {
     return total > 0 ? fromP(total) : NaN;
   }
 
+  // Quick line from the Hub or the Add page's quick box: "Tea 20+15 cash", "₹1,250 groceries hdfc upi".
+  // The first amount-like word is the amount, kept as typed so sums still work; a distinctive word of an
+  // active account's name picks the account; a mode word picks the mode; the rest is the description.
+  const MODE_WORDS = { upi: 'UPI', cash: 'Cash', card: 'Credit card', credit: 'Credit card', debit: 'Debit card', wallet: 'Wallet', neft: 'NEFT/IMPS/RTGS', imps: 'NEFT/IMPS/RTGS', rtgs: 'NEFT/IMPS/RTGS', cheque: 'Cheque', netbanking: 'Net banking' };
+  const GENERIC_NAME_WORDS = ['bank', 'wallet', 'card', 'account', 'a/c', 'savings', 'the', 'and', 'of'];
+  function parseQuickLine(text, cfg) {
+    const words = String(text || '').trim().split(/\s+/).filter(Boolean);
+    const accts = ((cfg && cfg.accounts) || []).filter((a) => a.active && !isHolding(a));
+    let amt = '', acct = '', mode = '';
+    const rest = [];
+    for (const w of words) {
+      const lw = w.toLowerCase();
+      if (!amt && /^(₹|rs\.?|inr)?\d/i.test(w)) {
+        const s = w.replace(/^(₹|rs\.?|inr)/i, '');
+        if (parseAmt(s) > 0) { amt = s; continue; }
+      }
+      if (!acct && !GENERIC_NAME_WORDS.includes(lw)) {
+        const a = accts.find((x) => String(x.name).toLowerCase().split(/[\s()/-]+/).includes(lw));
+        if (a) { acct = a.id; if (!mode && MODE_WORDS[lw]) mode = MODE_WORDS[lw]; continue; }
+      }
+      if (!mode && MODE_WORDS[lw]) { mode = MODE_WORDS[lw]; continue; }
+      rest.push(w);
+    }
+    if (!amt) return null;
+    if (acct && !mode) { const k = accts.find((a) => a.id === acct).kind; mode = k === 'cash' ? 'Cash' : k === 'card' ? 'Credit card' : k === 'wallet' ? 'Wallet' : ''; }
+    return { amt, acct, mode, desc: rest.join(' ') };
+  }
+
   // ---------- defaults ----------
   const DEFAULT_ACCOUNTS = [
     { id: 'a_hdfc', name: 'HDFC', kind: 'bank', opening: 0, active: true },
@@ -590,7 +618,7 @@ const Core = (function () {
     SLOTS, SLOT_IDS, slotLabel, slotForHour, TYPES, typeLabel, MODES, GROUPS, groupLabel, groupTag, KIND_LABEL, MONTHS, DOW,
     pad, ymd, parts, addDays, diffDays, isDate, daysInMonth, monthKey, monthStart, monthEnd, addMonths, dow, minD, maxD, localDate, isoWeek, cwLabel,
     monthLabel, monthShort, monthTag, dayLabel, dateLabel, dmy, fyOf, fyRange, fyLabel, fyMonths, makePeriod,
-    toP, fromP, fmtINR, fmtCompact, fmtPct, parseAmt, defaultCfg, normCfg, acctMap, catMap, DEFAULT_CATS, DEFAULT_ACCOUNTS,
+    toP, fromP, fmtINR, fmtCompact, fmtPct, parseAmt, parseQuickLine, defaultCfg, normCfg, acctMap, catMap, DEFAULT_CATS, DEFAULT_ACCOUNTS,
     normTxn, flatten, legsOf, buildLegs, spendGroup, summarize, elapsedDays, balanceAt, closing, reconcile, holdings, isHolding, normRecon,
     coverageMap, missingSlots, gaps, normMarks, bucketStatus, fiftyThirtyTwenty, topCategories, monthlySeries, weeklySeries, dailySeries, bucketize,
     firstTracked, monthsElapsed, budgetRows, pace, planChecks, exportRows, EXPORT_COLS, toCSV, genSample, liveTxns, marksOf,

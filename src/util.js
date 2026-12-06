@@ -97,11 +97,13 @@ function tipRows(title, rows) { // rows: [{color, name, value}]
 const Toast = (function () {
   let box = null;
   return {
-    show(msg, kind) {
+    show(msg, kind, action) {
       if (!box) { box = h('div', { class: 'toasts', 'aria-live': 'polite', role: 'status' }); document.body.appendChild(box); }
       const t = h('div', { class: 'toast' + (kind === 'bad' ? ' bad' : '') }, msg);
+      const drop = () => { if (t.parentNode) t.parentNode.removeChild(t); };
+      if (action) t.appendChild(h('button', { type: 'button', class: 'toast-act', onClick: () => { drop(); action.fn(); } }, action.label));
       box.appendChild(t);
-      setTimeout(() => { if (t.parentNode) t.parentNode.removeChild(t); }, kind === 'bad' ? 7000 : 3200);
+      setTimeout(drop, kind === 'bad' ? 7000 : action ? 8000 : 3200);
     },
   };
 })();

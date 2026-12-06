@@ -20,7 +20,7 @@ const fonts = Object.entries(RANGES).flatMap(([subset, range]) => [400, 500, 600
 })).join('');
 
 // Order matters: each file may use the ones before it.
-const ORDER = ['core.js', 'xlsx.js', 'ioformat.js', 'model.js', 'util.js', 'store.js', 'sync.js', 'charts.js', 'app-common.js', 'page-dash.js', 'page-entry.js', 'page-records.js', 'page-import.js', 'page-budget.js', 'page-setup.js', 'main.js'];
+const ORDER = ['suite-client.js', 'core.js', 'xlsx.js', 'ioformat.js', 'model.js', 'util.js', 'store.js', 'sync.js', 'charts.js', 'app-common.js', 'page-dash.js', 'page-entry.js', 'page-records.js', 'page-import.js', 'page-budget.js', 'page-setup.js', 'main.js'];
 const app = ORDER.map((f) => read('src', f)).join('\n');
 if (app.includes('</script')) throw new Error('A source file contains "</script", which would end the page script early.');
 

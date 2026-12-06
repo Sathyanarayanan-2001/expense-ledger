@@ -201,5 +201,20 @@ const cfgArch = { ...cfgW, accounts: cfgW.accounts.map((a) => (a.id === 'E' ? { 
 eq('an archived savings account drops out of holdings', C.holdings(cfgArch, reW, oct, '2026-10-31').rows.map((r) => r.acct.id), ['P']);
 eq('net worth = closing balance + holdings: 7110 + 55000', C.fromP(C.toP(clw.total) + C.toP(h31.total)), 62110);
 eq('a period ending before today uses its own end date', C.holdings(cfgW, reW, C.makePeriod(2026, '2026-10'), '2026-12-01').asOf, '2026-10-31');
+
+// Quick line (hub backlog EL-1). Accounts: HDFC (bank), Cash wallet (cash), RailOne wallet (wallet), an archived UCO.
+const qcfg = { accounts: [
+  { id: 'H', name: 'HDFC', kind: 'bank', active: true }, { id: 'C', name: 'Cash wallet', kind: 'cash', active: true },
+  { id: 'R', name: 'RailOne wallet', kind: 'wallet', active: true }, { id: 'U', name: 'UCO Bank', kind: 'bank', active: false },
+] };
+eq('quick: Tea 20+15 cash -> amount as typed, Cash wallet, mode Cash', C.parseQuickLine('Tea 20+15 cash', qcfg), { amt: '20+15', acct: 'C', mode: 'Cash', desc: 'Tea' });
+eq('quick: the sum 20+15 is 35 rupees', C.parseAmt('20+15'), 35);
+eq('quick: ₹1,250 groceries hdfc upi', C.parseQuickLine('₹1,250 groceries hdfc upi', qcfg), { amt: '1,250', acct: 'H', mode: 'UPI', desc: 'groceries' });
+eq('quick: a wallet account sets mode Wallet when no mode is typed', C.parseQuickLine('ticket 245 railone', qcfg), { amt: '245', acct: 'R', mode: 'Wallet', desc: 'ticket' });
+eq('quick: "wallet" alone is a mode word, not an account name', C.parseQuickLine('snacks 40 wallet', qcfg), { amt: '40', acct: '', mode: 'Wallet', desc: 'snacks' });
+eq('quick: an archived account is not matched', C.parseQuickLine('fees 500 uco', qcfg), { amt: '500', acct: '', mode: '', desc: 'fees uco' });
+eq('quick: Rs.99.50 auto', C.parseQuickLine('auto Rs.99.50', qcfg), { amt: '99.50', acct: '', mode: '', desc: 'auto' });
+eq('quick: no amount -> null', C.parseQuickLine('lunch with team', qcfg), null);
+eq('quick: three decimals is not an amount', C.parseQuickLine('x 12.345', qcfg), null);
 console.log('unit tests: ' + pass + ' passed, ' + fail + ' failed');
 process.exit(fail ? 1 : 0);
