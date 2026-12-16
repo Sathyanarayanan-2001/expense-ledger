@@ -2,6 +2,16 @@
 
 Notable changes to this project. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow [Semantic Versioning](https://semver.org/).
 
+## [2.2.0] - 2026-12-06
+
+### Added
+
+- Quick add on the Add page: type `Tea 20+15 cash` and press Enter. The first amount is the amount (sums work), an account's own name word picks the account, a mode word picks the mode, and the rest is the description. A repeat item takes its category from the last entry with the same name and is saved at once, with Undo. A new item becomes a draft row with the cursor on Category.
+- Works with the Hub: Ctrl+K opens a command box here and in every connected app, and `?add=<text>` launches. Text from the Hub's own Enter behaves like the quick box. Any other link only makes a draft row and waits for Ctrl+Enter, so another site cannot add entries.
+- A one-line status for the Hub (`suite:v1:status:expense-ledger`), such as "3 entries today · Evening slot open".
+- Install shortcut: Add entry. An open window is reused instead of opening a second one.
+- Toasts can carry an action button (used for Undo).
+
 ## [2.1.0] - 2026-11-05
 
 ### Added

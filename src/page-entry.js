@@ -286,6 +286,56 @@ function repaintLive() {
   const dl = $('#descs');
   if (dl) { const seen = new Set(); const out = []; const txns = Store.derive().txns; for (let i = txns.length - 1; i >= 0 && out.length < 150; i--) { const v = txns[i].desc; if (v && !seen.has(v.toLowerCase())) { seen.add(v.toLowerCase()); out.push(v); } } mount(dl, ...out.map((v) => h('option', { value: v }))); }
 }
+/* ---------- one-line entries: the Hub (?add=) and the quick box (hub backlog EL-1) ---------- */
+// Only a trusted line (the Hub's own Enter, or typed in the quick box here) is saved straight away, and
+// only when nothing is missing; it shows Undo. Anything else becomes a draft row that waits for Ctrl+Enter.
+async function expenseLaunch({ kind, text, trusted }) {
+  if (kind !== 'add' && kind !== 'share') return;
+  const d = Store.derive();
+  const q = Core.parseQuickLine(text, d.cfg);
+  if (!q) { Toast.show('No amount found in "' + String(text).slice(0, 40) + '"', 'bad'); return; }
+  const t = today(), slot = Core.slotForHour(new Date().getHours());
+  const dr = newDraft({ desc: q.desc, amt: q.amt, date: t, slot });
+  if (q.acct) { dr.acct = q.acct; dr.touched.acct = true; }
+  if (q.mode) { dr.mode = q.mode; dr.touched.mode = true; }
+  // A bank named without a mode should not keep a cash, card or wallet mode left over from the last entry.
+  else if (q.acct && ['Cash', 'Credit card', 'Wallet'].includes(dr.mode)) dr.mode = 'UPI';
+  suggestFor(dr);
+  const missing = Object.keys(draftErrors(dr));
+  if (trusted && !missing.length) {
+    const txn = toTxn(dr);
+    await Store.putTxns([txn]);
+    Prefs.set('lastEntry', { acct: dr.acct, mode: dr.mode });
+    Toast.show('Saved ' + Core.fmtINR(txn.amt) + (txn.desc ? ' · ' + txn.desc : '') + ' for ' + Core.slotLabel(txn.slot).toLowerCase(), '', { label: 'Undo', fn: () => Store.removeTxns([txn.id]).then(() => Toast.show('Removed')) });
+    if (ui.page !== 'entry') go('entry');
+    return;
+  }
+  const e = ui.entry;
+  // A draft row follows the day and slot picker, so only move the picker when no other draft depends on it.
+  if (e.rows.every(isBlankDraft)) { e.date = t; e.slot = slot; dr.date = null; dr.slot = null; e.rows = [dr]; } else { dr.showWhen = true; e.rows.push(dr); }
+  if (ui.page !== 'entry') go('entry'); else { repaintLive(); paintDrafts(); updateSaveLabel(); }
+  setTimeout(() => { const f = $('#d-' + dr.id + '-' + (missing[0] || 'amt')); if (f) f.focus(); }, 50);
+  Toast.show(missing.includes('cat') ? 'Pick a category, then press Ctrl+Enter to save' : 'Check the entry, then press Ctrl+Enter to save');
+}
+function quickBox() {
+  const input = h('input', { id: 'e-quick', class: 'in', type: 'text', autocomplete: 'off', 'aria-label': 'Quick add', placeholder: 'Quick add: Tea 20+15 cash  ·  ₹1,250 groceries hdfc upi' });
+  input.addEventListener('keydown', (ev) => {
+    if (ev.key !== 'Enter' || ev.ctrlKey || ev.metaKey) return;
+    ev.preventDefault(); ev.stopPropagation();
+    const v = input.value.trim(); if (!v) return;
+    input.value = '';
+    expenseLaunch({ kind: 'add', text: v, trusted: true });
+  });
+  return h('section', { class: 'card', 'aria-label': 'Quick add' }, input,
+    h('p', { class: 'xs muted', style: { marginTop: '6px' } }, 'Amount, what it was for, and optionally an account or mode. Saved at once when the category is known from a past entry with the same name.'));
+}
+function suiteStatus() {
+  const d = Store.derive(), t = today(), slot = Core.slotForHour(new Date().getHours());
+  const day = dayEntries(d, t);
+  const open = !day.some((x) => x.slot === slot) && !d.marks[t + '|' + slot];
+  const n = day.length;
+  window.Suite?.status('expense-ledger', { line: (n ? n + (n > 1 ? ' entries' : ' entry') + ' today' : 'Nothing logged today') + (open ? ' · ' + Core.slotLabel(slot) + ' slot open' : ''), tone: open ? 'due' : 'ok', href: '#entry' });
+}
 function pageEntry() {
   const e = ui.entry;
   if (!e.rows.length) e.rows = [newDraft()];
@@ -301,7 +351,7 @@ function pageEntry() {
         h('button', { type: 'button', class: 'btn', onClick: () => setEntryDate(Core.addDays(t, -1)) }, 'Yesterday'))),
     h('div', { id: 'slotsHost' }, slotsView()));
   const drafts = h('div', { id: 'draftsHost', class: 'stack' });
-  const left = h('div', { class: 'stack' }, when, drafts,
+  const left = h('div', { class: 'stack' }, quickBox(), when, drafts,
     h('div', { class: 'row' },
       h('button', { type: 'button', class: 'btn', onClick: () => { const last = e.rows[e.rows.length - 1]; e.rows.push(newDraft({ acct: last.acct, mode: last.mode })); paintDrafts(); updateSaveLabel(); const a = $('#d-' + e.rows[e.rows.length - 1].id + '-amt'); if (a) a.focus(); } }, icon('plus', 16), 'Add another row'),
       h('button', { type: 'button', class: 'btn primary', id: 'saveAll', onClick: saveDrafts }, 'Save entry')),
